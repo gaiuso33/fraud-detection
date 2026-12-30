@@ -6,24 +6,32 @@ Test period (step > 680): 65,844 transactions, 714 fraudulent (1.08%). Random gu
 
 ## When the team can review 1.0% of transactions
 
-| Model | Features | PR-AUC (validation) | PR-AUC (test) | Alerts | Share flagged | Precision | Fraud caught | Fraud money caught | Missed frauds |
-|---|---|---|---|---|---|---|---|---|---|
-| rule | type and amount | 0.274 | 0.204 | 398 | 0.60% | 37.7% | 21.0% | 78.9% | 564 |
-| logistic | no_balance | 0.258 | 0.192 | 222 | 0.34% | 47.3% | 14.7% | 32.7% | 609 |
-| xgboost | no_balance | 0.537 | 0.507 | 271 | 0.41% | 84.5% | 32.1% | 56.1% | 485 |
-| logistic | with_balance | 0.831 | 0.781 | 288 | 0.44% | 99.3% | 40.1% | 89.8% | 428 |
-| xgboost | with_balance | 1.000 | 0.999 | 258 | 0.39% | 100.0% | 36.1% | 70.1% | 456 |
+| Model | Features | Ranked by | PR-AUC (validation) | PR-AUC (test) | Alerts | Share flagged | Precision | Fraud caught | Fraud money caught | Missed frauds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rule | type and amount | amount | 0.274 | 0.204 | 398 | 0.60% | 37.7% | 21.0% | 78.9% | 564 |
+| logistic | no_balance | likelihood | 0.258 | 0.192 | 222 | 0.34% | 47.3% | 14.7% | 32.7% | 609 |
+| logistic | no_balance | expected loss | 0.274 | 0.179 | 374 | 0.57% | 33.4% | 17.5% | 61.3% | 589 |
+| xgboost | no_balance | likelihood | 0.537 | 0.507 | 271 | 0.41% | 84.5% | 32.1% | 56.1% | 485 |
+| xgboost | no_balance | expected loss | 0.498 | 0.464 | 274 | 0.42% | 81.0% | 31.1% | 79.9% | 492 |
+| logistic | with_balance | likelihood | 0.831 | 0.781 | 288 | 0.44% | 99.3% | 40.1% | 89.8% | 428 |
+| logistic | with_balance | expected loss | 0.800 | 0.747 | 291 | 0.44% | 99.3% | 40.5% | 90.2% | 425 |
+| xgboost | with_balance | likelihood | 1.000 | 0.999 | 258 | 0.39% | 100.0% | 36.1% | 70.1% | 456 |
+| xgboost | with_balance | expected loss | 0.995 | 0.993 | 297 | 0.45% | 100.0% | 41.6% | 92.7% | 417 |
 
-## Fraud caught at other review limits
+## At other review limits
 
-Each cell shows the share of frauds caught, then the share of test transactions flagged.
+Each cell shows frauds caught / fraud money caught, then the share of test transactions flagged.
 
-| Model | Features | 0.5% limit | 1.0% limit | 2.0% limit | 5.0% limit |
-|---|---|---|---|---|---|
-| rule | type and amount | 13.6% (0.30%) | 21.0% (0.60%) | 32.2% (1.62%) | 45.7% (4.75%) |
-| logistic | no_balance | 7.7% (0.12%) | 14.7% (0.34%) | 23.5% (1.03%) | 38.9% (2.86%) |
-| xgboost | no_balance | 17.9% (0.20%) | 32.1% (0.41%) | 38.0% (0.51%) | 59.0% (2.81%) |
-| logistic | with_balance | 21.0% (0.23%) | 40.1% (0.44%) | 67.4% (0.91%) | 85.2% (3.07%) |
-| xgboost | with_balance | 0.0% (0.00%) | 36.1% (0.39%) | 85.7% (0.93%) | 99.9% (2.96%) |
+| Model | Features | Ranked by | 0.5% limit | 1.0% limit | 2.0% limit | 5.0% limit |
+|---|---|---|---|---|---|---|
+| rule | type and amount | amount | 14% / 66% (0.30%) | 21% / 79% (0.60%) | 32% / 88% (1.62%) | 46% / 94% (4.75%) |
+| logistic | no_balance | likelihood | 8% / 22% (0.12%) | 15% / 33% (0.34%) | 24% / 42% (1.03%) | 39% / 59% (2.86%) |
+| logistic | no_balance | expected loss | 10% / 41% (0.28%) | 18% / 61% (0.57%) | 30% / 82% (1.39%) | 44% / 91% (3.80%) |
+| xgboost | no_balance | likelihood | 18% / 48% (0.20%) | 32% / 56% (0.41%) | 38% / 58% (0.51%) | 59% / 90% (2.81%) |
+| xgboost | no_balance | expected loss | 18% / 52% (0.19%) | 31% / 80% (0.42%) | 42% / 88% (0.81%) | 58% / 95% (3.58%) |
+| logistic | with_balance | likelihood | 21% / 77% (0.23%) | 40% / 90% (0.44%) | 67% / 95% (0.91%) | 85% / 97% (3.07%) |
+| logistic | with_balance | expected loss | 20% / 77% (0.22%) | 40% / 90% (0.44%) | 68% / 96% (1.06%) | 84% / 97% (3.26%) |
+| xgboost | with_balance | likelihood | 0% / 0% (0.00%) | 36% / 70% (0.39%) | 86% / 96% (0.93%) | 100% / 100% (2.96%) |
+| xgboost | with_balance | expected loss | 21% / 78% (0.22%) | 42% / 93% (0.45%) | 91% / 100% (0.99%) | 99% / 100% (2.90%) |
 
 Thresholds are set on the validation period and applied unchanged to the later test period, so the share flagged can differ from the limit.

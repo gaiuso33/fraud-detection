@@ -25,10 +25,11 @@ Reviewing at most 1% of transactions, without using account balances (test perio
 | Model | PR-AUC | Alerts | Precision | Frauds caught | Fraud money caught |
 |---|---|---|---|---|---|
 | Rule: largest transfers and cash-outs | 0.204 | 398 | 37.7% | 21.0% | 78.9% |
-| XGBoost | 0.507 | 271 | 84.5% | 32.1% | 56.1% |
+| XGBoost, by likelihood | 0.507 | 271 | 84.5% | 32.1% | 56.1% |
+| **XGBoost, by expected loss** | 0.464 | 274 | 81.0% | 31.1% | **79.9%** |
 
-XGBoost finds more frauds with fewer false alerts, but the rule protects more money because it always picks
-the largest payments. The [model card](docs/MODEL_CARD.md) covers the full results and their limits.
+Ranking by expected loss (fraud probability x amount) protects as much money as the rule with 31% fewer alerts,
+and catches 48% more frauds. The [model card](docs/MODEL_CARD.md) covers the full results and their limits.
 
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
@@ -53,4 +54,5 @@ reports/       results written by `make train` and `make report`
 | Primary metric | PR-AUC | Accuracy is meaningless at 0.13% fraud |
 | Threshold | Flag at most 1% of transactions, set on validation | A team can only review so many alerts. A first version minimised cost, but fraud amounts are so large that it flagged 40% of transactions |
 | Features | Reported with and without balances | PaySim's balance columns make fraud unrealistically easy to spot |
+| Review order | Expected loss (likelihood x amount) | On validation it protects 82% of the fraud money, against 62% for likelihood alone, for the same number of alerts |
 | `step` as a feature | Hour of day only | The test period is later than any step seen in training |
