@@ -1,0 +1,181 @@
+"""Train and compare the models: ``make train`` or ``python -m fraud.train``.
+
+Fit on the training period, choose thresholds on validation, report once on test.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
+
+from fraud.data import (
+    DEFAULT_TRAIN_END,
+    DEFAULT_VAL_END,
+    SplitData,
+    drop_unusable_columns,
+    load_raw,
+    time_split,
+)
+from fraud.evaluate import choose_threshold, evaluate
+from fraud.features import FEATURE_SETS, build_features
+
+SEED = 42
+RISKY_TYPES = ("TRANSFER", "CASH_OUT")
+# Assumption, in the dataset's own currency units: what it costs to review one alert.
+DEFAULT_ALERT_COST = 500.0
+
+
+def rule_scores(df: pd.DataFrame) -> np.ndarray:
+    """Baseline without machine learning: the bigger a transfer or cash-out, the riskier."""
+    return np.where(df["type"].astype(str).isin(RISKY_TYPES), df["amount"], 0.0)
+
+
+def fit_logistic(split: SplitData, feature_set: str):
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=300))
+    return model.fit(build_features(split.train, feature_set), split.train["isFraud"])
+
+
+def fit_xgboost(split: SplitData, feature_set: str):
+    model = XGBClassifier(
+        n_estimators=600,
+        learning_rate=0.1,
+        max_depth=6,
+        min_child_weight=5,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        tree_method="hist",
+        eval_metric="aucpr",
+        early_stopping_rounds=40,
+        random_state=SEED,
+        n_jobs=-1,
+    )
+    return model.fit(
+        build_features(split.train, feature_set),
+        split.train["isFraud"],
+        eval_set=[(build_features(split.val, feature_set), split.val["isFraud"])],
+        verbose=False,
+    )
+
+
+MODELS = {"logistic": fit_logistic, "xgboost": fit_xgboost}
+
+
+def score(model, df: pd.DataFrame, feature_set: str) -> np.ndarray:
+    return model.predict_proba(build_features(df, feature_set))[:, 1]
+
+
+def run(
+    df: pd.DataFrame,
+    models_dir: Path,
+    reports_dir: Path,
+    *,
+    train_end: int = DEFAULT_TRAIN_END,
+    val_end: int = DEFAULT_VAL_END,
+    alert_cost: float = DEFAULT_ALERT_COST,
+) -> list[dict]:
+    """Train everything, save models and reports, and return one result row per model."""
+    split = time_split(drop_unusable_columns(df), train_end, val_end)
+    for name, part in (("train", split.train), ("validation", split.val), ("test", split.test)):
+        if part["isFraud"].nunique() < 2:
+            raise ValueError(f"The {name} period needs both fraud and legitimate transactions")
+    models_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    def assess(name: str, feature_set: str, scorer) -> dict:
+        val_scores = scorer(split.val)
+        threshold = choose_threshold(
+            split.val["isFraud"], val_scores, split.val["amount"], alert_cost
+        )
+        row = {"model": name, "features": feature_set}
+        for period, part, scores in (
+            ("validation", split.val, val_scores),
+            ("test", split.test, scorer(split.test)),
+        ):
+            row[period] = evaluate(part["isFraud"], scores, part["amount"], threshold, alert_cost)
+        return row
+
+    results = [assess("rule", "type and amount", rule_scores)]
+    for feature_set in FEATURE_SETS:
+        for name, fit in MODELS.items():
+            started = time.perf_counter()
+            model = fit(split, feature_set)
+            row = assess(name, feature_set, lambda part, m=model, f=feature_set: score(m, part, f))
+            results.append(row)
+            joblib.dump(
+                {
+                    "model": model,
+                    "feature_set": feature_set,
+                    "columns": list(build_features(split.val.head(1), feature_set).columns),
+                    "threshold": row["validation"]["threshold"],
+                },
+                models_dir / f"{name}_{feature_set}.joblib",
+            )
+            print(f"Trained {name} ({feature_set}) in {time.perf_counter() - started:.0f}s")
+
+    settings = {"train_end": train_end, "val_end": val_end, "alert_cost": alert_cost, "seed": SEED}
+    # JSON has no infinity, which is the threshold when flagging nothing is cheapest.
+    payload = json.dumps({"settings": settings, "results": results}, indent=2)
+    (reports_dir / "metrics.json").write_text(payload.replace("Infinity", "null") + "\n")
+    (reports_dir / "results.md").write_text(results_markdown(results, settings))
+    return results
+
+
+def results_markdown(results: list[dict], settings: dict) -> str:
+    test = results[0]["test"]
+    lines = [
+        "# Model results",
+        "",
+        "Generated by `make train`. Do not edit by hand.",
+        "",
+        f"Test period (step > {settings['val_end']}): {test['rows']:,} transactions, "
+        f"{test['frauds']:,} fraudulent ({test['fraud_rate']:.2%}). "
+        "Random guessing would score a PR-AUC equal to that fraud rate.",
+        "",
+        "| Model | Features | PR-AUC (validation) | PR-AUC (test) | Precision | Recall "
+        "| False alerts | Missed frauds | Cost vs no model |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for row in results:
+        t = row["test"]
+        lines.append(
+            f"| {row['model']} | {row['features']} | {row['validation']['pr_auc']:.3f} "
+            f"| {t['pr_auc']:.3f} | {t['precision']:.3f} | {t['recall']:.3f} "
+            f"| {t['false_positives']:,} | {t['false_negatives']:,} "
+            f"| {t['cost'] / t['cost_without_model']:.1%} |"
+        )
+    lines += [
+        "",
+        "Precision, recall and the columns after them use the test period, at a threshold chosen "
+        "on validation to minimise cost.",
+        f"Cost = amount lost to missed fraud + {settings['alert_cost']:g} per alert reviewed.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", help="path to the PaySim CSV (default: the one in data/)")
+    parser.add_argument("--alert-cost", type=float, default=DEFAULT_ALERT_COST)
+    parser.add_argument("--models-dir", type=Path, default=Path("models"))
+    parser.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    args = parser.parse_args(argv)
+
+    print("Loading data...")
+    run(load_raw(args.data), args.models_dir, args.reports_dir, alert_cost=args.alert_cost)
+    print((args.reports_dir / "results.md").read_text())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
