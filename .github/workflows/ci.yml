@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[api,dev]"
+      - run: make lint
+      - run: make test
+      - name: Scan the code for security problems
+        run: bandit -q -r src
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t fraud-api .
+      - name: Start it the way the README says
+        run: docker run -d --name api --read-only -p 127.0.0.1:8000:8000 fraud-api
+      - name: Wait until Docker reports it healthy
+        run: |
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' api)
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          echo "Never became healthy (last status: $status)"; exit 1
+      - name: Check a real answer and a refused one
+        run: |
+          answer=$(curl -sS --fail http://127.0.0.1:8000/predict -H 'Content-Type: application/json' \
+            -d '{"type": "TRANSFER", "amount": 1500000, "hour": 3}')
+          echo "$answer"
+          echo "$answer" | jq -e '.review == true and .model_version == "0990a2033289"
+            and (.fraud_probability - 0.8482102 | fabs) < 0.00001'
+          code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/predict \
+            -H 'Content-Type: application/json' -d '{"type": "TRANSFER", "amount": -5, "hour": 3}')
+          [ "$code" = 422 ]
+      - name: It does not run as root
+        run: '[ "$(docker exec api id -u)" = 10001 ]'
+      - name: Image size
+        run: docker image ls fraud-api
+      - name: Show the logs
+        if: always()
+        run: docker logs api

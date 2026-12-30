@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from fraud.schemas import Decision, Health, InvalidRequest, Payment
 from fraud.service import FraudModel
 
-DEFAULT_MODEL = "models/xgboost_no_balance.joblib"
+DEFAULT_MODEL = "released/model.joblib"
 logger = logging.getLogger("fraud.api")
 
 
@@ -85,7 +85,11 @@ def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(
+        create_app(),
+        host=os.environ.get("HOST", "127.0.0.1"),  # this computer only, unless told otherwise
+        port=int(os.environ.get("PORT", "8000")),
+    )
 
 
 if __name__ == "__main__":

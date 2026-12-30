@@ -1,11 +1,21 @@
 # Fraud Detection Service
 
+[![CI](https://github.com/gaiuso33/fraud-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/gaiuso33/fraud-detection/actions/workflows/ci.yml)
+
 Tabular ML on the PaySim dataset, served through a validated, tested, containerised API with
 CI, Kubernetes deployment and Prometheus/Grafana monitoring.
 
-> Status: model and API done. Docker, CI and monitoring come next.
+> Status: model, API, Docker and CI done. Monitoring comes next.
 
-## Quickstart
+## Try it in two commands
+No dataset or training needed: the trained model (about 260 KB) is in `released/`.
+```bash
+git clone https://github.com/gaiuso33/fraud-detection.git && cd fraud-detection
+docker build -t fraud-api . && docker run --rm -p 127.0.0.1:8000:8000 fraud-api
+```
+Then open http://127.0.0.1:8000/docs, or see [API](#api).
+
+## Work on it
 ```bash
 python -m venv .venv && source .venv/bin/activate
 make install
@@ -40,8 +50,8 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
   -d '{"type": "TRANSFER", "amount": 1500000, "hour": 3}'
 ```
 `POST /predict` returns the fraud probability, the expected loss and whether a person should review the
-payment. `GET /health` returns the status and model version. It loads `models/xgboost_no_balance.joblib`;
-set `FRAUD_MODEL_PATH` to use another file. There is no sign-in, so don't expose it to the internet as it is.
+payment. `GET /health` returns the status and model version. It serves
+`released/model.joblib`; set `FRAUD_MODEL_PATH` to use another file, or `make release-model` to release a new one. There is no sign-in, so don't expose it to the internet as it is.
 
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
@@ -56,6 +66,7 @@ src/fraud/     data, features, train, evaluate, report, service, schemas, api
 tests/         unit, API and prediction tests
 notebooks/     exploration only
 docs/          model card, design notes
+released/      the model the API serves
 reports/       results written by `make train` and `make report`
 ```
 

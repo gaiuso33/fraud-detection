@@ -1,7 +1,7 @@
-.PHONY: install lint format test cov security data-check train report serve clean
+.PHONY: install lint format test cov security data-check train report serve release-model docker-build docker-run clean
 
 install:
-	pip install -e ".[api,dev]"
+	pip install -e ".[api,dev,notebook]"
 
 lint:
 	ruff check src tests
@@ -30,6 +30,15 @@ report:
 
 serve:
 	python -m fraud.api
+
+release-model:
+	cp models/xgboost_no_balance.joblib released/model.joblib
+
+docker-build:
+	docker build -t fraud-api .
+
+docker-run:
+	docker run --rm --read-only -p 127.0.0.1:8000:8000 fraud-api
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ build *.egg-info
