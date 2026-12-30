@@ -15,6 +15,16 @@ docker build -t fraud-api . && docker run --rm -p 127.0.0.1:8000:8000 fraud-api
 ```
 Then open http://127.0.0.1:8000/docs, or see [API](#api).
 
+### Run it without Docker
+Needs Python 3.10 or newer, and still no dataset.
+```bash
+git clone https://github.com/gaiuso33/fraud-detection.git && cd fraud-detection
+python3 -m venv .venv && source .venv/bin/activate
+make install
+make serve
+```
+Then open http://127.0.0.1:8000/docs. Press Ctrl+C to stop it.
+
 ## Work on it
 ```bash
 python -m venv .venv && source .venv/bin/activate
