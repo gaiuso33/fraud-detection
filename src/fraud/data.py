@@ -31,7 +31,7 @@ REQUIRED_COLUMNS: list[str] = list(DTYPES)
 
 # Dropped before modelling:
 # - account IDs are random in PaySim, so they carry no real signal and are sensitive in real systems
-# - isFlaggedFraud comes from the simulator's own rule, so it is label-adjacent and leaks the outcome
+# - isFlaggedFraud comes from the simulator's own rule, so it leaks the outcome
 UNUSABLE_COLUMNS: list[str] = ["nameOrig", "nameDest", "isFlaggedFraud"]
 
 # Default split points on the hourly ``step`` axis (PaySim spans steps 1-743).
