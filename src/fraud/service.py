@@ -22,6 +22,7 @@ class FraudModel:
     model: Any
     threshold: float | None
     version: str
+    review_limit: float
 
     @classmethod
     def load(cls, path: Path) -> FraudModel:
@@ -36,7 +37,8 @@ class FraudModel:
         if hasattr(saved["model"], "n_jobs"):
             saved["model"].set_params(n_jobs=1)  # one payment at a time gains nothing from threads
         version = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
-        return cls(saved["model"], saved["thresholds"][SERVED_RANKING], version)
+        threshold = saved["thresholds"][SERVED_RANKING]
+        return cls(saved["model"], threshold, version, saved["review_limit"])
 
     def assess(self, kind: str, amount: float, hour: int) -> tuple[float, float, bool]:
         """Return the fraud probability, the expected loss and whether to review the payment."""

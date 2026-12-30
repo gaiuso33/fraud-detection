@@ -3,9 +3,9 @@
 [![CI](https://github.com/gaiuso33/fraud-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/gaiuso33/fraud-detection/actions/workflows/ci.yml)
 
 Tabular ML on the PaySim dataset, served through a validated, tested, containerised API with
-CI, Kubernetes deployment and Prometheus/Grafana monitoring.
+CI and Prometheus/Grafana monitoring.
 
-> Status: model, API, Docker and CI done. Monitoring comes next.
+> Status: model, API, Docker, CI and monitoring done.
 
 ## Try it in two commands
 No dataset or training needed: the trained model (about 260 KB) is in `released/`.
@@ -53,6 +53,18 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 payment. `GET /health` returns the status and model version. It serves
 `released/model.joblib`; set `FRAUD_MODEL_PATH` to use another file, or `make release-model` to release a new one. There is no sign-in, so don't expose it to the internet as it is.
 
+## Monitoring
+```bash
+make monitoring-up     # the API, Prometheus and Grafana, in Docker
+make demo-traffic      # five minutes of made-up payments
+```
+Open the dashboard at http://127.0.0.1:3000. It shows how many payments are scored, the share sent for review,
+the fraud probabilities given, response times and errors. `make monitoring-down` stops everything.
+
+The share sent for review matters most: the threshold was set to flag 1% of payments but flagged 0.42% of the
+later test period, so it has to be watched. Alert rules cover that drift, errors, slow answers and downtime. They
+show at http://127.0.0.1:9090/alerts but are not sent anywhere yet. The metrics are totals only, never payment details.
+
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
 ```bash
@@ -65,6 +77,7 @@ Raw data is gitignored. Dataset limitations are documented in [docs/MODEL_CARD.m
 src/fraud/     data, features, train, evaluate, report, service, schemas, api
 tests/         unit, API and prediction tests
 notebooks/     exploration only
+monitoring/    Prometheus rules and the Grafana dashboard
 docs/          model card, design notes
 released/      the model the API serves
 reports/       results written by `make train` and `make report`

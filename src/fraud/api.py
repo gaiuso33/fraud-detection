@@ -9,28 +9,35 @@ import logging
 import os
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from fraud.metrics import Metrics
 from fraud.schemas import Decision, Health, InvalidRequest, Payment
 from fraud.service import FraudModel
 
 DEFAULT_MODEL = "released/model.joblib"
+# Checks made by machines every few seconds, which would drown out the real traffic.
+UNCOUNTED = {"/health", "/metrics"}
 logger = logging.getLogger("fraud.api")
 
 
 def create_app(model_path: Path | None = None) -> FastAPI:
+    metrics = Metrics()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Without a usable model the service must not start.
         path = model_path or Path(os.environ.get("FRAUD_MODEL_PATH", DEFAULT_MODEL))
-        app.state.model = FraudModel.load(path)
-        logger.info("model loaded version=%s", app.state.model.version)
+        app.state.model = model = FraudModel.load(path)
+        metrics.describe_model(model.version, model.review_limit)
+        logger.info("model loaded version=%s", model.version)
         yield
 
     app = FastAPI(
@@ -40,6 +47,23 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def count_requests(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path in UNCOUNTED:
+            return await call_next(request)
+        started = time.perf_counter()
+        status = 500  # what the caller gets if anything below raises
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            # Unknown addresses share one label, or a scanner could create endless metrics.
+            endpoint = "/predict" if request.url.path == "/predict" else "other"
+            metrics.record_request(endpoint, status, time.perf_counter() - started)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -54,11 +78,16 @@ def create_app(model_path: Path | None = None) -> FastAPI:
     def health(request: Request) -> Health:
         return Health(status="ok", model_version=request.app.state.model.version)
 
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics() -> Response:
+        return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
+
     @app.post("/predict", responses={422: {"model": InvalidRequest}})
     def predict(payment: Payment, request: Request) -> Decision:
         started = time.perf_counter()
         model: FraudModel = request.app.state.model
         probability, loss, review = model.assess(payment.type, payment.amount, payment.hour)
+        metrics.record_decision(probability, review)
         decision = Decision(
             request_id=str(uuid.uuid4()),
             fraud_probability=probability,

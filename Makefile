@@ -1,13 +1,14 @@
-.PHONY: install lint format test cov security data-check train report serve release-model docker-build docker-run clean
+.PHONY: install lint format test cov security data-check train report serve release-model docker-build docker-run \
+	monitoring-up monitoring-down demo-traffic clean
 
 install:
 	pip install -e ".[api,dev,notebook]"
 
 lint:
-	ruff check src tests
+	ruff check src tests scripts
 
 format:
-	ruff format src tests
+	ruff format src tests scripts
 
 test:
 	pytest
@@ -39,6 +40,15 @@ docker-build:
 
 docker-run:
 	docker run --rm --read-only -p 127.0.0.1:8000:8000 fraud-api
+
+monitoring-up:
+	docker compose up -d --build
+
+monitoring-down:
+	docker compose down
+
+demo-traffic:
+	python scripts/demo_traffic.py
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ build *.egg-info
