@@ -53,4 +53,5 @@ reports/       results written by `make train` and `make report`
 | Primary metric | PR-AUC | Accuracy is meaningless at 0.13% fraud |
 | Threshold | Flag at most 1% of transactions, set on validation | A team can only review so many alerts. A first version minimised cost, but fraud amounts are so large that it flagged 40% of transactions |
 | Features | Reported with and without balances | PaySim's balance columns make fraud unrealistically easy to spot |
+| Review order | Likelihood and expected loss compared | Likelihood finds more frauds; expected loss (likelihood x amount) aims to protect more money |
 | `step` as a feature | Hour of day only | The test period is later than any step seen in training |
