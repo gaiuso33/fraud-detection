@@ -26,6 +26,7 @@ api = [
 dev = [
     "pytest>=8.0",
     "pytest-cov>=4.1",
+    "httpx2>=2.0",  # needed by the API tests
     "ruff>=0.4",
     "bandit>=1.7",
     "pip-audit>=2.7",

@@ -3,7 +3,7 @@
 Tabular ML on the PaySim dataset, served through a validated, tested, containerised API with
 CI, Kubernetes deployment and Prometheus/Grafana monitoring.
 
-> Status: week 1, data exploration and modelling.
+> Status: model and API done. Docker, CI and monitoring come next.
 
 ## Quickstart
 ```bash
@@ -31,6 +31,18 @@ Reviewing at most 1% of transactions, without using account balances (test perio
 Ranking by expected loss (fraud probability x amount) protects as much money as the rule with 31% fewer alerts,
 and catches 48% more frauds. The [model card](docs/MODEL_CARD.md) covers the full results and their limits.
 
+## API
+```bash
+make serve        # then open http://127.0.0.1:8000/docs to try it in the browser
+```
+```bash
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+  -d '{"type": "TRANSFER", "amount": 1500000, "hour": 3}'
+```
+`POST /predict` returns the fraud probability, the expected loss and whether a person should review the
+payment. `GET /health` returns the status and model version. It loads `models/xgboost_no_balance.joblib`;
+set `FRAUD_MODEL_PATH` to use another file. There is no sign-in, so don't expose it to the internet as it is.
+
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
 ```bash
@@ -40,7 +52,7 @@ Raw data is gitignored. Dataset limitations are documented in [docs/MODEL_CARD.m
 
 ## Layout
 ```
-src/fraud/     data, features, train, evaluate, report (API to come)
+src/fraud/     data, features, train, evaluate, report, service, schemas, api
 tests/         unit, API and prediction tests
 notebooks/     exploration only
 docs/          model card, design notes
