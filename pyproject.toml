@@ -30,6 +30,8 @@ dev = [
     "ruff>=0.4",
     "bandit>=1.7",
     "pip-audit>=2.7",
+]
+notebook = [
     "jupyter>=1.0",
     "matplotlib>=3.8",
 ]
