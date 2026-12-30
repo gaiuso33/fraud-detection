@@ -18,6 +18,9 @@ generated from aggregated real logs. Source: https://www.kaggle.com/datasets/eal
 - **Random account IDs.** Per-customer history features carry no genuine signal, so IDs are dropped.
 - **`isFlaggedFraud` excluded.** It is derived from the simulator's own rule and is label-adjacent.
 - **Extreme imbalance (~0.13% fraud).** Accuracy is meaningless; see metrics below.
+- **The later periods are not typical.** Fraud is 2.35% of the validation period (886 of 37,729) and
+  1.08% of the test period (714 of 65,844), against ~0.13% overall. Precision measured here would be
+  much lower at the overall fraud rate.
 
 ## Evaluation
 - Split: chronological on `step` (train <= 600, validation 601-680, test > 680 by default).
@@ -25,7 +28,11 @@ generated from aggregated real logs. Source: https://www.kaggle.com/datasets/eal
 - TODO: results table (baseline, logistic regression, XGBoost; with and without balance features).
 
 ## Decision threshold
-- TODO: chosen threshold and the cost assumption behind it (cost of a missed fraud vs a false alert).
+- The threshold flags at most 1% of transactions, set on the validation period and then left alone.
+  The 1% is an assumption about how much a review team can check; results are also reported at 0.5%, 2% and 5%.
+- The first version minimised cost instead: money lost to missed fraud plus 500 per alert. The average
+  test-period fraud is about 1.7 million, so flagging almost everything looked cheapest: XGBoost without
+  balances flagged 40% of transactions, which no team could review. That approach was dropped.
 
 ## Known failure modes
 - TODO: fill in from error analysis.

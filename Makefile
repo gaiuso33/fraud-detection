@@ -1,4 +1,4 @@
-.PHONY: install lint format test cov security data-check train clean
+.PHONY: install lint format test cov security data-check train report clean
 
 install:
 	pip install -e ".[api,dev]"
@@ -24,6 +24,9 @@ data-check:
 
 train:
 	python -m fraud.train
+
+report:
+	python -m fraud.report
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ build *.egg-info

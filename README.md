@@ -17,8 +17,7 @@ make train        # needs about 4 GB of free memory
 
 `make train` compares a simple rule, logistic regression and XGBoost, with and without balance
 features. It writes `reports/results.md` and `reports/metrics.json`, and saves the models to
-`models/` (gitignored). To change the assumed cost of reviewing one alert:
-`python -m fraud.train --alert-cost 1000`.
+`models/` (gitignored). `make report` rebuilds the results from the saved models without retraining.
 
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
@@ -29,11 +28,11 @@ Raw data is gitignored. Dataset limitations are documented in [docs/MODEL_CARD.m
 
 ## Layout
 ```
-src/fraud/     data, features, evaluate, train (API to come)
+src/fraud/     data, features, train, evaluate, report (API to come)
 tests/         unit, API and prediction tests
 notebooks/     exploration only
 docs/          model card, design notes
-reports/       results written by `make train`
+reports/       results written by `make train` and `make report`
 ```
 
 ## Decisions log
@@ -41,6 +40,6 @@ reports/       results written by `make train`
 |---|---|---|
 | Split | Chronological on `step` | Avoids future leakage |
 | Primary metric | PR-AUC | Accuracy is meaningless at 0.13% fraud |
-| Threshold | Lowest cost on validation | Missed fraud costs its amount; each alert costs a fixed 500 (an assumption) |
+| Threshold | Flag at most 1% of transactions, set on validation | A team can only review so many alerts. A first version minimised cost, but fraud amounts are so large that it flagged 40% of transactions |
 | Features | Reported with and without balances | PaySim's balance columns make fraud unrealistically easy to spot |
 | `step` as a feature | Hour of day only | The test period is later than any step seen in training |
