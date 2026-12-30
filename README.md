@@ -19,6 +19,17 @@ make train        # needs about 4 GB of free memory
 features. It writes `reports/results.md` and `reports/metrics.json`, and saves the models to
 `models/` (gitignored). `make report` rebuilds the results from the saved models without retraining.
 
+## Results so far
+Reviewing at most 1% of transactions, without using account balances (test period, 714 frauds):
+
+| Model | PR-AUC | Alerts | Precision | Frauds caught | Fraud money caught |
+|---|---|---|---|---|---|
+| Rule: largest transfers and cash-outs | 0.204 | 398 | 37.7% | 21.0% | 78.9% |
+| XGBoost | 0.507 | 271 | 84.5% | 32.1% | 56.1% |
+
+XGBoost finds more frauds with fewer false alerts, but the rule protects more money because it always picks
+the largest payments. The [model card](docs/MODEL_CARD.md) covers the full results and their limits.
+
 ## Dataset
 Download `ealaxi/paysim1` from Kaggle and place the CSV in `data/`:
 ```bash
