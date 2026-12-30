@@ -1,0 +1,43 @@
+# See these at http://127.0.0.1:9090/alerts. Nothing sends them anywhere yet: that needs Alertmanager.
+groups:
+  - name: fraud-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="fraud-api"} == 0
+        for: 1m
+        annotations:
+          summary: The fraud API is not answering
+
+      - alert: ApiErrors
+        expr: |
+          sum(rate(fraud_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(fraud_http_requests_total[5m])) > 0.01
+        for: 5m
+        annotations:
+          summary: More than 1% of requests are failing
+
+      - alert: SlowPredictions
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(fraud_http_request_duration_seconds_bucket{endpoint="/predict"}[5m]))) > 0.25
+        for: 5m
+        annotations:
+          summary: 5% of predictions take longer than 250 ms
+
+      # The threshold was set to flag 1% of payments, but the share drifts as payments change.
+      # Only judged on at least 1,000 payments, because small samples jump around.
+      - alert: ReviewShareDrift
+        expr: |
+          (
+            sum(increase(fraud_decisions_total{review="yes"}[1h]))
+              / sum(increase(fraud_decisions_total[1h]))
+              > 3 * max(fraud_review_limit_ratio)
+            or
+            sum(increase(fraud_decisions_total{review="yes"}[1h]))
+              / sum(increase(fraud_decisions_total[1h]))
+              < max(fraud_review_limit_ratio) / 3
+          )
+          and sum(increase(fraud_decisions_total[1h])) >= 1000
+        for: 10m
+        annotations:
+          summary: The share sent for review is far from the 1% the threshold was set for

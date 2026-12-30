@@ -64,3 +64,46 @@ jobs:
       - name: Show the logs
         if: always()
         run: docker logs api
+
+  monitoring:
+    name: Monitoring
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the alert rules
+        run: |
+          docker run --rm --entrypoint promtool -w /rules \
+            -v "$PWD/monitoring/prometheus:/rules:ro" prom/prometheus:v3.13.7 test rules alerts_test.yml
+      - run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Send some payments
+        run: python3 scripts/demo_traffic.py --seconds 60 --per-second 40
+      - name: Prometheus is collecting the numbers
+        run: |
+          sleep 10
+          ask() { curl -sS --fail -G http://127.0.0.1:9090/api/v1/query --data-urlencode "query=$1"; }
+          ask 'up{job="fraud-api"}' | jq -e '.data.result[0].value[1] == "1"'
+          ask 'sum(fraud_decisions_total)' | jq -e '.data.result[0].value[1] | tonumber > 500'
+      - name: Every dashboard panel gets data through Grafana
+        run: |
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:3000/api/health && break; sleep 2; done
+          curl -sS --fail http://127.0.0.1:3000/api/dashboards/uid/fraud-api | jq -r '.dashboard.title'
+          jq -r '.panels[].targets[].expr' monitoring/grafana/dashboards/fraud-api.json |
+            sed 's/\$__range/15m/g' | while IFS= read -r query; do
+              count=$(curl -sS --fail -G http://127.0.0.1:3000/api/datasources/proxy/uid/prometheus/api/v1/query \
+                --data-urlencode "query=$query" | jq '.data.result | length')
+              echo "$count  $query"
+              [ "$count" -gt 0 ]
+            done
+      - name: Take a picture of the dashboard
+        run: |
+          google-chrome --headless --no-sandbox --window-size=1600,900 --virtual-time-budget=20000 \
+            --screenshot=dashboard.png 'http://127.0.0.1:3000/d/fraud-api?kiosk&from=now-5m&to=now'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dashboard
+          path: dashboard.png
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
