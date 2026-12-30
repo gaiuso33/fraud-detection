@@ -54,6 +54,10 @@ payment. `GET /health` returns the status and model version. It serves
 `released/model.joblib`; set `FRAUD_MODEL_PATH` to use another file, or `make release-model` to release a new one. There is no sign-in, so don't expose it to the internet as it is.
 
 ## Monitoring
+![Grafana dashboard showing the API is up, payments scored, the share sent for review, fraud probabilities, response times and errors](docs/dashboard.png)
+
+*The dashboard with made-up demo payments.*
+
 ```bash
 make monitoring-up     # the API, Prometheus and Grafana, in Docker
 make demo-traffic      # five minutes of made-up payments
