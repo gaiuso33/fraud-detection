@@ -38,3 +38,14 @@ class Health(BaseModel):
 
     status: Literal["ok"]
     model_version: str
+
+
+class Problem(BaseModel):
+    field: str
+    problem: str
+
+
+class InvalidRequest(BaseModel):
+    """What was wrong with the request, without the submitted values."""
+
+    detail: list[Problem]

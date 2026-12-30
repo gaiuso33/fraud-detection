@@ -76,6 +76,12 @@ def test_rejects_bad_input_without_repeating_it(client, change, field):
     assert "CRYPTO" not in response.text and "lots" not in response.text
 
 
+def test_docs_describe_the_real_error_format(client):
+    spec = client.get("/openapi.json").json()
+    error = spec["paths"]["/predict"]["post"]["responses"]["422"]
+    assert error["content"]["application/json"]["schema"]["$ref"].endswith("/InvalidRequest")
+
+
 @pytest.mark.parametrize("amount", ["NaN", "Infinity", "1e400"])
 def test_rejects_amounts_that_are_not_real_numbers(client, amount):
     body = f'{{"type": "TRANSFER", "amount": {amount}, "hour": 3}}'

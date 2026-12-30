@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from fraud.schemas import Decision, Health, Payment
+from fraud.schemas import Decision, Health, InvalidRequest, Payment
 from fraud.service import FraudModel
 
 DEFAULT_MODEL = "models/xgboost_no_balance.joblib"
@@ -54,7 +54,7 @@ def create_app(model_path: Path | None = None) -> FastAPI:
     def health(request: Request) -> Health:
         return Health(status="ok", model_version=request.app.state.model.version)
 
-    @app.post("/predict")
+    @app.post("/predict", responses={422: {"model": InvalidRequest}})
     def predict(payment: Payment, request: Request) -> Decision:
         started = time.perf_counter()
         model: FraudModel = request.app.state.model
